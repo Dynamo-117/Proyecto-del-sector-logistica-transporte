@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import Depends
+from fastapi import Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.use_cases.asignacion_use_cases import (
@@ -12,6 +12,12 @@ from app.application.use_cases.grafo_use_cases import CrearConexion, CrearNodo, 
 from app.application.use_cases.vehiculo_use_cases import (
     ActualizarEstadoVehiculoPorAsignacionConductor,
     SincronizarVehiculoDisponible,
+)
+from app.domain.estrategias import (
+    EstrategiaRuta,
+    EstrategiaVehiculo,
+    obtener_estrategia_ruta,
+    obtener_estrategia_vehiculo,
 )
 from app.infrastructure.db.arista_repository import (
     AristaRepositorioCreador,
@@ -71,14 +77,40 @@ def get_crear_conexion(nodo_repo: NodoRepo, arista_repo: AristaRepo) -> CrearCon
     return CrearConexion(nodo_repo, arista_repo)
 
 
+def get_estrategias(
+    criterio_ruta: Annotated[
+        str, Query(description="Estrategia de ruta: distancia | menos_tramos")
+    ] = "distancia",
+    estrategia_vehiculo: Annotated[
+        str, Query(description="Estrategia de vehiculo: mejor_ajuste | mayor_capacidad")
+    ] = "mejor_ajuste",
+) -> tuple[EstrategiaRuta, EstrategiaVehiculo]:
+    """Resuelve las estrategias (patron Strategy) que pide la peticion; sin
+    parametros quedan las de siempre."""
+    return obtener_estrategia_ruta(criterio_ruta), obtener_estrategia_vehiculo(estrategia_vehiculo)
+
+
+Estrategias = Annotated[tuple[EstrategiaRuta, EstrategiaVehiculo], Depends(get_estrategias)]
+
+
 def get_solicitar_asignacion(
     nodo_repo: NodoRepo,
     arista_repo: AristaRepo,
     carga_repo: CargaRepo,
     ruta_repo: RutaRepo,
     vehiculo_repo: VehiculoRepo,
+    estrategias: Estrategias,
 ) -> SolicitarAsignacionCarga:
-    return SolicitarAsignacionCarga(nodo_repo, arista_repo, carga_repo, ruta_repo, vehiculo_repo)
+    estrategia_ruta, estrategia_vehiculo = estrategias
+    return SolicitarAsignacionCarga(
+        nodo_repo,
+        arista_repo,
+        carga_repo,
+        ruta_repo,
+        vehiculo_repo,
+        estrategia_ruta=estrategia_ruta,
+        estrategia_vehiculo=estrategia_vehiculo,
+    )
 
 
 def get_obtener_ruta(repo: RutaRepo) -> ObtenerRuta:

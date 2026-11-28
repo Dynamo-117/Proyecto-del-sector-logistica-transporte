@@ -3,6 +3,13 @@ from typing import Annotated
 from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.application.comandos.comandos import InvocadorOperaciones, ReceptorAsignaciones
+from app.application.mediador.mediador_flota import (
+    GestorConductores,
+    GestorVehiculos,
+    crear_mediador_flota,
+)
+from app.application.memento.historial_ficha import HistorialFichaTecnica
 from app.application.ports.events import EventPublisher
 from app.application.ports.repositories import (
     ConductorRepository,
@@ -21,6 +28,7 @@ from app.application.use_cases.conductor_use_cases import (
     ListarConductores,
     ObtenerConductor,
 )
+from app.application.use_cases.ficha_use_cases import ListarHistorialFicha, RestaurarFichaTecnica
 from app.application.use_cases.vehiculo_use_cases import (
     ActualizarVehiculo,
     CrearVehiculo,
@@ -78,12 +86,47 @@ def get_listar_vehiculos(repo: VehiculoRepo) -> ListarVehiculos:
     return ListarVehiculos(repo)
 
 
-def get_actualizar_vehiculo(repo: VehiculoRepo, publisher: Publisher) -> ActualizarVehiculo:
-    return ActualizarVehiculo(repo, publisher)
+def get_historial_fichas(request: Request) -> HistorialFichaTecnica:
+    """El cuidador del Memento; se crea la primera vez que se necesita."""
+    if not hasattr(request.app.state, "historial_fichas"):
+        request.app.state.historial_fichas = HistorialFichaTecnica()
+    return request.app.state.historial_fichas
 
 
-def get_eliminar_vehiculo(repo: VehiculoRepo) -> EliminarVehiculo:
-    return EliminarVehiculo(repo)
+HistorialFichas = Annotated[HistorialFichaTecnica, Depends(get_historial_fichas)]
+
+
+def get_invocador(request: Request) -> InvocadorOperaciones:
+    """El invocador del Command; se crea la primera vez que se necesita."""
+    if not hasattr(request.app.state, "invocador_operaciones"):
+        request.app.state.invocador_operaciones = InvocadorOperaciones()
+    return request.app.state.invocador_operaciones
+
+
+Invocador = Annotated[InvocadorOperaciones, Depends(get_invocador)]
+
+
+def get_gestores(
+    vehiculo_repo: VehiculoRepo, conductor_repo: ConductorRepo, publisher: Publisher
+) -> tuple[GestorVehiculos, GestorConductores]:
+    """Los dos colegas del Mediator, ya conectados al mediador."""
+    _, vehiculos, conductores = crear_mediador_flota(vehiculo_repo, conductor_repo, publisher)
+    return vehiculos, conductores
+
+
+Gestores = Annotated[tuple[GestorVehiculos, GestorConductores], Depends(get_gestores)]
+
+
+def get_actualizar_vehiculo(
+    repo: VehiculoRepo, publisher: Publisher, gestores: Gestores, historial: HistorialFichas
+) -> ActualizarVehiculo:
+    return ActualizarVehiculo(repo, publisher, gestores[0], historial)
+
+
+def get_eliminar_vehiculo(
+    repo: VehiculoRepo, publisher: Publisher, gestores: Gestores, historial: HistorialFichas
+) -> EliminarVehiculo:
+    return EliminarVehiculo(repo, publisher, gestores[0], historial)
 
 
 def get_crear_conductor(repo: ConductorRepo) -> CrearConductor:
@@ -98,12 +141,12 @@ def get_listar_conductores(repo: ConductorRepo) -> ListarConductores:
     return ListarConductores(repo)
 
 
-def get_actualizar_conductor(repo: ConductorRepo) -> ActualizarConductor:
-    return ActualizarConductor(repo)
+def get_actualizar_conductor(repo: ConductorRepo, gestores: Gestores) -> ActualizarConductor:
+    return ActualizarConductor(repo, gestores[1])
 
 
-def get_eliminar_conductor(repo: ConductorRepo) -> EliminarConductor:
-    return EliminarConductor(repo)
+def get_eliminar_conductor(repo: ConductorRepo, gestores: Gestores) -> EliminarConductor:
+    return EliminarConductor(repo, gestores[1])
 
 
 def get_asignar_conductor(
@@ -116,6 +159,28 @@ def get_desasignar_conductor(
     vehiculo_repo: VehiculoRepo, conductor_repo: ConductorRepo, publisher: Publisher
 ) -> DesasignarConductorDeVehiculo:
     return DesasignarConductorDeVehiculo(vehiculo_repo, conductor_repo, publisher)
+
+
+def get_listar_historial_ficha(
+    repo: VehiculoRepo, historial: HistorialFichas
+) -> ListarHistorialFicha:
+    return ListarHistorialFicha(repo, historial)
+
+
+def get_restaurar_ficha(
+    repo: VehiculoRepo, publisher: Publisher, historial: HistorialFichas
+) -> RestaurarFichaTecnica:
+    return RestaurarFichaTecnica(repo, publisher, historial)
+
+
+def get_receptor_asignaciones(
+    vehiculo_repo: VehiculoRepo, conductor_repo: ConductorRepo, publisher: Publisher
+) -> ReceptorAsignaciones:
+    return ReceptorAsignaciones(
+        vehiculo_repo,
+        AsignarConductorAVehiculo(vehiculo_repo, conductor_repo, publisher),
+        DesasignarConductorDeVehiculo(vehiculo_repo, conductor_repo, publisher),
+    )
 
 
 def get_usuario_repo(session: DbSession, factory: RepositorioFactoryDep) -> UsuarioRepository:

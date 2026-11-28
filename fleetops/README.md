@@ -68,6 +68,17 @@ Luego todo el trafico de cliente puede ir a `http://localhost:8080` (ver el mapa
 | 9 | Facade | Estructural | api-gateway | `application/facade/resumen_operativo_facade.py` (`GET /resumen`) |
 | 10 | Flyweight | Estructural | predictive-maintenance | `domain/tipos_mantenimiento.py` |
 | 10 | Proxy | Estructural | fleet-management | `infrastructure/messaging/publicador_proxy.py` |
+| 12 | Chain of Responsibility | Comportamiento | api-gateway | `application/cadena/manejadores.py` (`api/middleware.py`) |
+| 12 | Interpreter | Comportamiento | predictive-maintenance | `domain/interprete.py` (`POST /vehiculos/{id}/evaluar-regla`) |
+| 13 | Iterator | Comportamiento | route-optimization | `domain/iterador_itinerario.py` (`hoja_de_ruta`) |
+| 13 | Mediator | Comportamiento | fleet-management | `application/mediador/mediador_flota.py` |
+| 13 | Memento | Comportamiento | fleet-management | `domain/memento_vehiculo.py`, `application/memento/historial_ficha.py` |
+| 14 | Observer | Comportamiento | vehicle-tracking | `application/observer/` (alertas de velocidad y estadisticas) |
+| 14 | State | Comportamiento | fleet-management | `domain/estados_vehiculo.py` |
+| 14 | Visitor | Comportamiento | route-optimization | `domain/visitantes_itinerario.py` (`estimacion`) |
+| 15 | Command | Comportamiento | fleet-management | `application/comandos/comandos.py` (`/operaciones`) |
+| 15 | Strategy | Comportamiento | route-optimization | `domain/estrategias.py` (`/estrategias`, `/comparaciones`) |
+| 15 | Template Method | Comportamiento | predictive-maintenance | `domain/reglas_mantenimiento.py` |
 
 Cada patron tiene un script de demostracion (`python -m scripts.demo_<patron>` dentro del servicio; Singleton: `python scripts/demo_singleton.py` en la raiz) y sus propias pruebas. Los documentos y generadores de evidencias estan en `docs/`.
 

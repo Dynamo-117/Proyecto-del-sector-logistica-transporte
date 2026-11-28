@@ -24,6 +24,9 @@ class FakeVehiculoRepository:
     async def obtener_por_placa(self, placa: str) -> Vehiculo | None:
         return next((v for v in self._vehiculos.values() if v.placa == placa), None)
 
+    async def obtener_por_conductor_id(self, conductor_id: UUID) -> Vehiculo | None:
+        return next((v for v in self._vehiculos.values() if v.conductor_id == conductor_id), None)
+
     async def listar(self, skip: int = 0, limit: int = 100) -> list[Vehiculo]:
         return list(self._vehiculos.values())[skip : skip + limit]
 

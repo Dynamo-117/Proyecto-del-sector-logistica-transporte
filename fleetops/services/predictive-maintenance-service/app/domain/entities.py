@@ -80,17 +80,23 @@ def evaluar_tipos_a_alertar(
     estados_actuales: dict[TipoAlerta, EstadoMantenimiento],
 ) -> list[TipoAlerta]:
     """Compara el desgaste acumulado desde el ultimo mantenimiento de cada tipo
-    contra su umbral fijo, y devuelve los tipos que deberian generar alerta."""
+    contra su umbral fijo, y devuelve los tipos que deberian generar alerta.
+
+    La decision la toma ReglaPorUmbral (patron Template Method): el mismo
+    esqueleto de evaluacion que usan las reglas personalizadas."""
+    # Import local: reglas_mantenimiento importa este modulo (UMBRALES, TipoAlerta).
+    from app.domain.reglas_mantenimiento import ContextoEvaluacion, ReglaPorUmbral
+
     tipos_a_alertar = []
-    for tipo, umbral in UMBRALES_MANTENIMIENTO.items():
+    for tipo in UMBRALES_MANTENIMIENTO:
         estado = estados_actuales.get(tipo)
-        km_base = estado.km_base if estado else 0.0
-        horas_base = estado.horas_base if estado else 0.0
-
-        km_recorridos = kilometraje_actual - km_base
-        horas_transcurridas = horas_actual - horas_base
-
-        if km_recorridos >= umbral.intervalo_km or horas_transcurridas >= umbral.intervalo_horas:
+        contexto = ContextoEvaluacion(
+            kilometraje_km=kilometraje_actual,
+            horas_motor=horas_actual,
+            km_base=estado.km_base if estado else 0.0,
+            horas_base=estado.horas_base if estado else 0.0,
+        )
+        if ReglaPorUmbral(tipo).evaluar(contexto).cumple:
             tipos_a_alertar.append(tipo)
 
     return tipos_a_alertar

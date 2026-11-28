@@ -27,3 +27,13 @@ class AlertaNoEncontrada(DomainError):
 class AlertaYaResuelta(DomainError):
     codigo = "ALERTA_YA_RESUELTA"
     status_code = 409
+
+
+class ExpresionInvalida(DomainError):
+    codigo = "EXPRESION_INVALIDA"
+    status_code = 422
+
+
+class SinLecturas(DomainError):
+    codigo = "SIN_LECTURAS"
+    status_code = 404

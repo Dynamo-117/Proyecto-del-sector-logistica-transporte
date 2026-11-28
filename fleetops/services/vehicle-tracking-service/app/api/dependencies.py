@@ -3,6 +3,10 @@ from typing import Annotated
 from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.application.observer.observadores import (
+    ObservadorEstadisticas,
+    ObservadorExcesoVelocidad,
+)
 from app.application.ports.realtime import RealtimeBroadcaster
 from app.application.use_cases.telemetria_use_cases import (
     IngestarTelemetria,
@@ -22,6 +26,14 @@ def get_broadcaster(request: Request) -> RealtimeBroadcaster:
 
 
 Broadcaster = Annotated[RealtimeBroadcaster, Depends(get_broadcaster)]
+
+
+def get_observador_velocidad(request: Request) -> ObservadorExcesoVelocidad:
+    return request.app.state.observador_velocidad
+
+
+def get_observador_estadisticas(request: Request) -> ObservadorEstadisticas:
+    return request.app.state.observador_estadisticas
 
 
 def get_telemetria_repo(session: DbSession) -> SqlAlchemyTelemetriaRepository:

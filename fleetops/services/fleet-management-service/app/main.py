@@ -10,6 +10,7 @@ from app.api.routes.auth_routes import router as auth_router
 from app.api.routes.conductor_routes import router as conductor_router
 from app.api.routes.evento_routes import router as evento_router
 from app.api.routes.health_routes import router as health_router
+from app.api.routes.operacion_routes import router as operacion_router
 from app.api.routes.reporte_routes import router as reporte_router
 from app.api.routes.vehiculo_routes import router as vehiculo_router
 from app.core.config import get_settings
@@ -63,6 +64,7 @@ def create_app() -> FastAPI:
     app.include_router(asignacion_router)
     app.include_router(reporte_router)
     app.include_router(evento_router)
+    app.include_router(operacion_router)
 
     return app
 

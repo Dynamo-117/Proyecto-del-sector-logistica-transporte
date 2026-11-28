@@ -1,9 +1,14 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { ApiRequestError } from "../api/client";
-import { crearConductor, eliminarConductor, listarConductores } from "../api/conductores";
+import {
+  actualizarEstadoConductor,
+  crearConductor,
+  eliminarConductor,
+  listarConductores,
+} from "../api/conductores";
 import { useAuth } from "../auth/AuthContext";
 import { PanelReportes } from "../components/PanelReportes";
-import type { Conductor } from "../types";
+import type { Conductor, EstadoConductor } from "../types";
 
 export function ConductoresPage() {
   const { usuario } = useAuth();
@@ -17,6 +22,7 @@ export function ConductoresPage() {
   const [nombre, setNombre] = useState("");
   const [licencia, setLicencia] = useState("");
   const [enviando, setEnviando] = useState(false);
+  const [aviso, setAviso] = useState<string | null>(null);
 
   async function cargar() {
     setCargando(true);
@@ -50,6 +56,21 @@ export function ConductoresPage() {
       setError(err instanceof ApiRequestError ? err.message : "No se pudo crear el conductor");
     } finally {
       setEnviando(false);
+    }
+  }
+
+  async function handleCambiarEstado(id: string, estado: EstadoConductor) {
+    setError(null);
+    setAviso(null);
+    try {
+      await actualizarEstadoConductor(id, estado);
+      setAviso(
+        "Estado actualizado. Si el conductor tenia un vehiculo asignado, el vehiculo quedo libre " +
+          "(lo coordina el mediador de la flota).",
+      );
+      await cargar();
+    } catch (err) {
+      setError(err instanceof ApiRequestError ? err.message : "No se pudo cambiar el estado");
     }
   }
 
@@ -90,6 +111,7 @@ export function ConductoresPage() {
       )}
 
       {error && <p className="mensaje-error">{error}</p>}
+      {aviso && <p className="mensaje-exito">{aviso}</p>}
 
       {cargando ? (
         <p>Cargando...</p>
@@ -112,6 +134,25 @@ export function ConductoresPage() {
                   <span className={`badge badge--${conductor.estado.toLowerCase()}`}>
                     {conductor.estado}
                   </span>
+                  {esAdministrador && (
+                    <select
+                      className="select-estado"
+                      value=""
+                      onChange={(e) =>
+                        e.target.value &&
+                        handleCambiarEstado(conductor.id, e.target.value as EstadoConductor)
+                      }
+                    >
+                      <option value="">Cambiar a...</option>
+                      {(["DISPONIBLE", "INACTIVO"] as EstadoConductor[])
+                        .filter((estado) => estado !== conductor.estado)
+                        .map((estado) => (
+                          <option key={estado} value={estado}>
+                            {estado}
+                          </option>
+                        ))}
+                    </select>
+                  )}
                 </td>
                 <td className="tabla__acciones">
                   {esAdministrador && (

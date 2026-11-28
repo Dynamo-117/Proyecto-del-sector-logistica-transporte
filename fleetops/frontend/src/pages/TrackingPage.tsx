@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ApiRequestError, suscribirseSSE } from "../api/client";
 import { listarVehiculos } from "../api/vehiculos";
+import { PanelAlertasVelocidad } from "../components/PanelAlertasVelocidad";
 import {
   ingestarTelemetria,
   listarHistorico,
@@ -154,6 +155,8 @@ export function TrackingPage() {
       </div>
 
       {error && <p className="mensaje-error">{error}</p>}
+
+      <PanelAlertasVelocidad vehiculos={vehiculos} />
 
       {vehiculoId && (
         <>

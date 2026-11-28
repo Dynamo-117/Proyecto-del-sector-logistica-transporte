@@ -27,5 +27,6 @@ class VehiculoResponse(BaseModel):
     capacidad_kg: float
     estado: EstadoVehiculo
     conductor_id: UUID | None
+    transiciones_permitidas: list[EstadoVehiculo] = []
     creado_en: datetime
     actualizado_en: datetime

@@ -5,9 +5,21 @@ import uuid
 import jwt
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from app.core.logging import correlation_id_var
+from app.application.cadena.manejadores import (
+    ManejadorAuditoria,
+    ManejadorAutenticacion,
+    ManejadorAutorizacionRol,
+    ManejadorRutaPublica,
+    ManejadorSolicitud,
+    ReglaRol,
+    SolicitudEntrante,
+    TokenInvalidoError,
+)
+from app.core.logging import correlation_id_var, get_logger
 
 CORRELATION_ID_HEADER = b"x-correlation-id"
+
+logger = get_logger(__name__)
 
 
 class CorrelationIdMiddleware:
@@ -44,24 +56,46 @@ class CorrelationIdMiddleware:
 RUTAS_PUBLICAS = {"/health", "/ready"}
 LOGIN_PATH = "/fleet/auth/login"
 
-# Editar (PATCH) o eliminar (DELETE) un vehiculo/conductor puntual requiere rol
-# ADMINISTRADOR. Crear (POST) y asignar/desasignar conductor (POST, subruta
-# aparte) quedan abiertos a OPERADOR: son "operaciones normales" segun los
-# roles definidos, no acciones destructivas ni de edicion de datos existentes.
-_RUTA_ITEM_VEHICULO_O_CONDUCTOR = re.compile(r"^/fleet/(vehiculos|conductores)/[^/]+$")
-_METODOS_QUE_REQUIEREN_ADMIN = {"PATCH", "DELETE"}
+# Reglas de autorizacion por rol (las consume ManejadorAutorizacionRol):
+# - Editar (PATCH) o eliminar (DELETE) un vehiculo/conductor puntual requiere rol
+#   ADMINISTRADOR. Crear (POST) y asignar/desasignar conductor (POST, subruta
+#   aparte) quedan abiertos a OPERADOR: son "operaciones normales" segun los
+#   roles definidos, no acciones destructivas ni de edicion de datos existentes.
+# - Restaurar la ficha tecnica de un vehiculo a una version anterior (Memento de
+#   fleet-management-service) cambia datos existentes, asi que tambien exige ADMINISTRADOR.
+REGLAS_ROL = (
+    ReglaRol(
+        metodos=frozenset({"PATCH", "DELETE"}),
+        patron=re.compile(r"^/fleet/(vehiculos|conductores)/[^/]+$"),
+        rol_requerido="ADMINISTRADOR",
+    ),
+    ReglaRol(
+        metodos=frozenset({"POST"}),
+        patron=re.compile(r"^/fleet/vehiculos/[^/]+/restaurar$"),
+        rol_requerido="ADMINISTRADOR",
+    ),
+)
 
 
-def _es_ruta_publica(method: str, path: str) -> bool:
-    if path in RUTAS_PUBLICAS:
-        return True
-    return method == "POST" and path == LOGIN_PATH
+def _registrar_acceso(datos: dict) -> None:
+    logger.info("acceso_autorizado", **datos)
 
 
-def _requiere_rol_administrador(method: str, path: str) -> bool:
-    return method in _METODOS_QUE_REQUIEREN_ADMIN and bool(
-        _RUTA_ITEM_VEHICULO_O_CONDUCTOR.match(path)
-    )
+def construir_cadena_acceso(secret_key: str, algorithm: str = "HS256") -> ManejadorSolicitud:
+    """Arma la cadena de responsabilidad que decide si una peticion entra:
+    ruta publica -> autenticacion (JWT) -> autorizacion por rol -> auditoria."""
+
+    def decodificar(token: str) -> dict:
+        try:
+            return jwt.decode(token, secret_key, algorithms=[algorithm])
+        except jwt.PyJWTError as exc:
+            raise TokenInvalidoError(str(exc)) from exc
+
+    primero = ManejadorRutaPublica(RUTAS_PUBLICAS, ("POST", LOGIN_PATH))
+    primero.encadenar(ManejadorAutenticacion(decodificar)).encadenar(
+        ManejadorAutorizacionRol(REGLAS_ROL)
+    ).encadenar(ManejadorAuditoria(_registrar_acceso))
+    return primero
 
 
 async def _enviar_error(send: Send, status_code: int, codigo: str, mensaje: str) -> None:
@@ -78,44 +112,29 @@ async def _enviar_error(send: Send, status_code: int, codigo: str, mensaje: str)
 
 class JWTAuthMiddleware:
     """Middleware ASGI puro (no BaseHTTPMiddleware, ver CorrelationIdMiddleware
-    arriba): valida el JWT firmado por fleet-management-service en cada
-    peticion, salvo /health, /ready y POST /fleet/auth/login."""
+    arriba). Es solo el adaptador entre ASGI y la cadena de responsabilidad
+    (ver construir_cadena_acceso): traduce la peticion, consulta la cadena y
+    responde con el error que esta decida, o deja pasar la peticion."""
 
     def __init__(self, app: ASGIApp, secret_key: str, algorithm: str = "HS256"):
         self.app = app
-        self._secret_key = secret_key
-        self._algorithm = algorithm
+        self._cadena = construir_cadena_acceso(secret_key, algorithm)
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
 
-        method = scope["method"]
-        path = scope["path"]
-
-        if _es_ruta_publica(method, path):
-            await self.app(scope, receive, send)
-            return
-
         headers = dict(scope["headers"])
-        auth_header = headers.get(b"authorization", b"").decode()
-        if not auth_header.lower().startswith("bearer "):
-            await _enviar_error(send, 401, "NO_AUTENTICADO", "Falta el header Authorization Bearer")
-            return
+        solicitud = SolicitudEntrante(
+            metodo=scope["method"],
+            ruta=scope["path"],
+            authorization=headers.get(b"authorization", b"").decode(),
+        )
 
-        token = auth_header[len("Bearer ") :]
-        try:
-            payload = jwt.decode(token, self._secret_key, algorithms=[self._algorithm])
-        except jwt.PyJWTError:
-            await _enviar_error(send, 401, "TOKEN_INVALIDO", "Token invalido o expirado")
-            return
-
-        rol = payload.get("rol")
-        if _requiere_rol_administrador(method, path) and rol != "ADMINISTRADOR":
-            await _enviar_error(
-                send, 403, "ROL_NO_AUTORIZADO", "Esta operacion requiere rol ADMINISTRADOR"
-            )
+        decision = self._cadena.manejar(solicitud)
+        if not decision.permitida:
+            await _enviar_error(send, decision.status_code, decision.codigo, decision.mensaje)
             return
 
         await self.app(scope, receive, send)

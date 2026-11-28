@@ -3,12 +3,21 @@ import { ApiRequestError } from "../api/client";
 import {
   crearConexion,
   crearNodo,
+  listarEstrategias,
   listarNodos,
   listarRutas,
   planificarRuta,
   solicitarAsignacion,
 } from "../api/routing";
-import type { ComponentePlan, Nodo, PlanRuta, RutaOptimizada } from "../types";
+import { DetallePlan } from "../components/DetallePlan";
+import { PanelComparacion } from "../components/PanelComparacion";
+import type {
+  ComponentePlan,
+  EstrategiasDisponibles,
+  Nodo,
+  PlanRuta,
+  RutaOptimizada,
+} from "../types";
 
 function ArbolPlan({ componente }: { componente: ComponentePlan }) {
   return (
@@ -51,6 +60,11 @@ export function RoutingPage() {
   const [paradaNueva, setParadaNueva] = useState("");
   const [plan, setPlan] = useState<PlanRuta | null>(null);
 
+  const [estrategias, setEstrategias] = useState<EstrategiasDisponibles | null>(null);
+  const [criterioRuta, setCriterioRuta] = useState("distancia");
+  const [estrategiaVehiculo, setEstrategiaVehiculo] = useState("mejor_ajuste");
+  const [criterioPlan, setCriterioPlan] = useState("distancia");
+
   const [enviando, setEnviando] = useState(false);
 
   async function cargar() {
@@ -65,6 +79,9 @@ export function RoutingPage() {
 
   useEffect(() => {
     cargar();
+    listarEstrategias()
+      .then(setEstrategias)
+      .catch(() => setEstrategias(null));
   }, []);
 
   function nombreNodoPorId(id: string): string {
@@ -109,14 +126,18 @@ export function RoutingPage() {
     setError(null);
     setMensaje(null);
     try {
-      const ruta = await solicitarAsignacion({
-        origen_nodo_id: origenCarga,
-        destino_nodo_id: destinoCarga,
-        peso_kg: Number(pesoCarga),
-        volumen_m3: Number(volumenCarga),
-      });
+      const ruta = await solicitarAsignacion(
+        {
+          origen_nodo_id: origenCarga,
+          destino_nodo_id: destinoCarga,
+          peso_kg: Number(pesoCarga),
+          volumen_m3: Number(volumenCarga),
+        },
+        { criterioRuta, estrategiaVehiculo },
+      );
       setMensaje(
-        `Ruta asignada: ${ruta.distancia_km} km, vehiculo ${ruta.vehiculo_placa ?? ruta.vehiculo_id}.`,
+        `Ruta asignada: ${ruta.distancia_km} km (${ruta.nodos.length - 1} tramos), ` +
+          `vehiculo ${ruta.vehiculo_placa ?? ruta.vehiculo_id}.`,
       );
       setPesoCarga("");
       setVolumenCarga("");
@@ -141,7 +162,7 @@ export function RoutingPage() {
     setEnviando(true);
     setError(null);
     try {
-      setPlan(await planificarRuta(paradasPlan));
+      setPlan(await planificarRuta(paradasPlan, criterioPlan));
     } catch (err) {
       setPlan(null);
       setError(err instanceof ApiRequestError ? err.message : "No se pudo planificar la ruta");
@@ -302,6 +323,26 @@ export function RoutingPage() {
               required
             />
           </label>
+          <label>
+            Ruta
+            <select value={criterioRuta} onChange={(e) => setCriterioRuta(e.target.value)}>
+              {(estrategias?.rutas ?? [{ clave: "distancia", titulo: "Menor distancia", descripcion: "" }]).map((e) => (
+                <option key={e.clave} value={e.clave} title={e.descripcion}>
+                  {e.titulo}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Vehiculo
+            <select value={estrategiaVehiculo} onChange={(e) => setEstrategiaVehiculo(e.target.value)}>
+              {(estrategias?.vehiculos ?? [{ clave: "mejor_ajuste", titulo: "Mejor ajuste", descripcion: "" }]).map((e) => (
+                <option key={e.clave} value={e.clave} title={e.descripcion}>
+                  {e.titulo}
+                </option>
+              ))}
+            </select>
+          </label>
           <button type="submit" disabled={enviando || nodos.length < 2}>
             Asignar
           </button>
@@ -311,6 +352,8 @@ export function RoutingPage() {
           eventos).
         </p>
       </div>
+
+      <PanelComparacion nodos={nodos} />
 
       <div className="tarjeta">
         <h2>Plan de ruta con paradas</h2>
@@ -322,6 +365,22 @@ export function RoutingPage() {
               {nodos.map((n) => (
                 <option key={n.id} value={n.id}>
                   {n.nombre}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Ruta entre paradas
+            <select
+              value={criterioPlan}
+              onChange={(e) => {
+                setCriterioPlan(e.target.value);
+                setPlan(null);
+              }}
+            >
+              {(estrategias?.rutas ?? [{ clave: "distancia", titulo: "Menor distancia", descripcion: "" }]).map((e) => (
+                <option key={e.clave} value={e.clave} title={e.descripcion}>
+                  {e.titulo}
                 </option>
               ))}
             </select>
@@ -361,6 +420,7 @@ export function RoutingPage() {
             <ul className="arbol-plan">
               <ArbolPlan componente={plan.estructura} />
             </ul>
+            <DetallePlan plan={plan} />
           </>
         )}
       </div>

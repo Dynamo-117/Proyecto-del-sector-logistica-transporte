@@ -4,6 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, status
 
 from app.api.dependencies import (
+    Estrategias,
     VehiculoRepo,
     get_listar_rutas_activas,
     get_obtener_ruta,
@@ -33,19 +34,25 @@ async def _a_respuesta(ruta: Ruta, vehiculo_repo: VehiculoRepo) -> RutaResponse:
     status_code=status.HTTP_201_CREATED,
     summary="Solicitar asignacion de una carga",
     description=(
-        "Calcula la ruta mas corta (Dijkstra) entre el nodo origen y destino, y "
-        "asigna la carga al vehiculo disponible con menor capacidad suficiente."
+        "Calcula la ruta entre el nodo origen y destino y asigna la carga a un vehiculo "
+        "disponible. Por defecto usa la ruta mas corta (Dijkstra) y el vehiculo de menor "
+        "capacidad suficiente; con criterio_ruta y estrategia_vehiculo se eligen otras "
+        "estrategias (patron Strategy)."
     ),
 )
 async def solicitar_asignacion(
     payload: SolicitudCargaCreate,
     use_case: Annotated[SolicitarAsignacionCarga, Depends(get_solicitar_asignacion)],
     vehiculo_repo: VehiculoRepo,
+    estrategias: Estrategias,
 ) -> RutaResponse:
     ruta = await use_case.ejecutar(
         payload.origen_nodo_id, payload.destino_nodo_id, payload.peso_kg, payload.volumen_m3
     )
-    return await _a_respuesta(ruta, vehiculo_repo)
+    respuesta = await _a_respuesta(ruta, vehiculo_repo)
+    respuesta.criterio_ruta = estrategias[0].clave
+    respuesta.estrategia_vehiculo = estrategias[1].clave
+    return respuesta
 
 
 @router.get(

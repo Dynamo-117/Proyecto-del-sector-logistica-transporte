@@ -77,3 +77,23 @@ class TokenInvalido(DomainError):
 class ReporteNoSoportado(DomainError):
     codigo = "REPORTE_NO_SOPORTADO"
     status_code = 404
+
+
+class TransicionEstadoInvalida(DomainError):
+    codigo = "TRANSICION_ESTADO_INVALIDA"
+    status_code = 409
+
+
+class SinHistorial(DomainError):
+    codigo = "SIN_HISTORIAL"
+    status_code = 409
+
+
+class OperacionNoReversible(DomainError):
+    codigo = "OPERACION_NO_REVERSIBLE"
+    status_code = 409
+
+
+class SinOperacionesParaDeshacer(DomainError):
+    codigo = "SIN_OPERACIONES_PARA_DESHACER"
+    status_code = 409

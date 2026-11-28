@@ -3,12 +3,13 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends
 
-from app.api.dependencies import get_asignar_conductor, get_desasignar_conductor
+from app.api.dependencies import Invocador, get_receptor_asignaciones
 from app.api.schemas.asignacion_schemas import AsignacionRequest
 from app.api.schemas.vehiculo_schemas import VehiculoResponse
-from app.application.use_cases.asignacion_use_cases import (
-    AsignarConductorAVehiculo,
-    DesasignarConductorDeVehiculo,
+from app.application.comandos.comandos import (
+    ComandoAsignarConductor,
+    ComandoDesasignarConductor,
+    ReceptorAsignaciones,
 )
 
 router = APIRouter(prefix="/vehiculos", tags=["asignaciones"])
@@ -27,9 +28,11 @@ router = APIRouter(prefix="/vehiculos", tags=["asignaciones"])
 async def asignar_conductor(
     vehiculo_id: UUID,
     payload: AsignacionRequest,
-    use_case: Annotated[AsignarConductorAVehiculo, Depends(get_asignar_conductor)],
+    invocador: Invocador,
+    receptor: Annotated[ReceptorAsignaciones, Depends(get_receptor_asignaciones)],
 ) -> VehiculoResponse:
-    vehiculo = await use_case.ejecutar(vehiculo_id, payload.conductor_id)
+    comando = ComandoAsignarConductor(vehiculo_id, payload.conductor_id)
+    vehiculo = await invocador.ejecutar(comando, receptor)
     return VehiculoResponse.model_validate(vehiculo)
 
 
@@ -40,7 +43,8 @@ async def asignar_conductor(
 )
 async def desasignar_conductor(
     vehiculo_id: UUID,
-    use_case: Annotated[DesasignarConductorDeVehiculo, Depends(get_desasignar_conductor)],
+    invocador: Invocador,
+    receptor: Annotated[ReceptorAsignaciones, Depends(get_receptor_asignaciones)],
 ) -> VehiculoResponse:
-    vehiculo = await use_case.ejecutar(vehiculo_id)
+    vehiculo = await invocador.ejecutar(ComandoDesasignarConductor(vehiculo_id), receptor)
     return VehiculoResponse.model_validate(vehiculo)

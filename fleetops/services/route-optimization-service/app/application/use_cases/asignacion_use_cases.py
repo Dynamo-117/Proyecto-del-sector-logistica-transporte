@@ -10,8 +10,8 @@ from app.application.ports.repositories import (
     VehiculoDisponibleRepository,
 )
 from app.domain.entities import Carga, EstadoCarga, EstadoRuta, Ruta
+from app.domain.estrategias import EstrategiaRuta, EstrategiaVehiculo, MejorAjuste, RutaMasCorta
 from app.domain.exceptions import NodoNoEncontrado, RutaNoEncontrada, SinVehiculoDisponible
-from app.domain.grafo import calcular_ruta_mas_corta
 
 
 class SolicitarAsignacionCarga:
@@ -31,7 +31,14 @@ class SolicitarAsignacionCarga:
         carga_repo: CargaRepository,
         ruta_repo: RutaRepository,
         vehiculo_repo: VehiculoDisponibleRepository,
+        estrategia_ruta: EstrategiaRuta | None = None,
+        estrategia_vehiculo: EstrategiaVehiculo | None = None,
     ):
+        # PATRON GOF: STRATEGY (Contexto): este caso de uso no sabe como se elige la
+        # ruta ni el vehiculo; usa las estrategias que le entreguen. Por defecto, las
+        # de siempre (menor distancia y mejor ajuste), asi que nada cambia si no se pide otra.
+        self._estrategia_ruta = estrategia_ruta or RutaMasCorta()
+        self._estrategia_vehiculo = estrategia_vehiculo or MejorAjuste()
         self._nodo_repo = nodo_repo
         self._arista_repo = arista_repo
         self._carga_repo = carga_repo
@@ -47,7 +54,7 @@ class SolicitarAsignacionCarga:
             raise NodoNoEncontrado(f"Nodo '{destino_nodo_id}' no encontrado")
 
         aristas = await self._arista_repo.listar_todas()
-        nodos_camino, distancia_km = calcular_ruta_mas_corta(
+        nodos_camino, distancia_km = self._estrategia_ruta.calcular(
             aristas, origen_nodo_id, destino_nodo_id
         )
 
@@ -61,7 +68,8 @@ class SolicitarAsignacionCarga:
         )
 
         vehiculo_elegido = None
-        for candidato in await self._vehiculo_repo.listar_candidatos_bloqueado(peso_kg):
+        candidatos = await self._vehiculo_repo.listar_candidatos_bloqueado(peso_kg)
+        for candidato in self._estrategia_vehiculo.ordenar(candidatos):
             if not await self._ruta_repo.existe_ruta_activa_para_vehiculo(candidato.id):
                 vehiculo_elegido = candidato
                 break

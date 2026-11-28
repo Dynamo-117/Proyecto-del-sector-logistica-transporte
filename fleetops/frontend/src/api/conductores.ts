@@ -1,5 +1,5 @@
 import { apiFetch } from "./client";
-import type { Conductor } from "../types";
+import type { Conductor, EstadoConductor } from "../types";
 
 export function listarConductores(): Promise<Conductor[]> {
   return apiFetch<Conductor[]>("/fleet/conductores");
@@ -19,4 +19,11 @@ export function crearConductor(payload: ConductorCreatePayload): Promise<Conduct
 
 export function eliminarConductor(id: string): Promise<void> {
   return apiFetch<void>(`/fleet/conductores/${id}`, { method: "DELETE" });
+}
+
+export function actualizarEstadoConductor(id: string, estado: EstadoConductor): Promise<Conductor> {
+  return apiFetch<Conductor>(`/fleet/conductores/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify({ estado }),
+  });
 }

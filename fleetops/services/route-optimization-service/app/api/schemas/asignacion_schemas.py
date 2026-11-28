@@ -24,3 +24,5 @@ class RutaResponse(BaseModel):
     distancia_km: float
     estado: EstadoRuta
     creado_en: datetime
+    criterio_ruta: str | None = None
+    estrategia_vehiculo: str | None = None

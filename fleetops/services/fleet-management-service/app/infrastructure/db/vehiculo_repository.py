@@ -59,6 +59,12 @@ class SqlAlchemyVehiculoRepository:
         model = result.scalar_one_or_none()
         return _to_entity(model) if model else None
 
+    async def obtener_por_conductor_id(self, conductor_id: UUID) -> Vehiculo | None:
+        stmt = select(VehiculoModel).where(VehiculoModel.conductor_id == conductor_id)
+        result = await self._session.execute(stmt)
+        model = result.scalars().first()
+        return _to_entity(model) if model else None
+
     async def listar(self, skip: int = 0, limit: int = 100) -> list[Vehiculo]:
         stmt = select(VehiculoModel).offset(skip).limit(limit).order_by(VehiculoModel.creado_en)
         result = await self._session.execute(stmt)

@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { ApiRequestError } from "../api/client";
 import { listarConductores } from "../api/conductores";
 import { asignarConductor, desasignarConductor, listarVehiculos } from "../api/vehiculos";
+import { PanelOperaciones } from "../components/PanelOperaciones";
 import type { Conductor, Vehiculo } from "../types";
 
 export function AsignacionPage() {
@@ -15,6 +16,7 @@ export function AsignacionPage() {
   const [mensaje, setMensaje] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
+  const [version, setVersion] = useState(0);
 
   async function cargar() {
     const [listaVehiculos, listaConductores] = await Promise.all([
@@ -23,6 +25,7 @@ export function AsignacionPage() {
     ]);
     setVehiculos(listaVehiculos);
     setConductores(listaConductores);
+    setVersion((v) => v + 1);
   }
 
   useEffect(() => {
@@ -111,6 +114,13 @@ export function AsignacionPage() {
 
       {mensaje && <p className="mensaje-exito">{mensaje}</p>}
       {error && <p className="mensaje-error">{error}</p>}
+
+      <PanelOperaciones
+        vehiculos={vehiculos}
+        conductores={conductores}
+        refrescarCon={version}
+        onDeshecho={cargar}
+      />
     </div>
   );
 }

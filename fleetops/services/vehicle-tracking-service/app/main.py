@@ -7,9 +7,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.error_handlers import register_exception_handlers
 from app.api.middleware import CorrelationIdMiddleware
 from app.api.routes.health_routes import router as health_router
+from app.api.routes.observador_routes import router as observador_router
 from app.api.routes.stream_routes import router as stream_router
 from app.api.routes.telemetria_routes import router as telemetria_router
 from app.api.routes.vehiculo_routes import router as vehiculo_router
+from app.application.observer.observadores import crear_sistema_notificacion
 from app.application.use_cases.vehiculo_use_cases import RegistrarVehiculoConocido
 from app.core.config import get_settings
 from app.core.logging import configure_logging, get_logger
@@ -32,7 +34,12 @@ async def _manejar_vehiculo_creado(payload: dict) -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    app.state.broadcaster = InMemoryBroadcaster()
+    # Observer: el sujeto reparte cada lectura al difusor SSE, al vigilante de velocidad
+    # y a las estadisticas; ocupa el lugar que antes tenia el difusor SSE solo.
+    sistema = crear_sistema_notificacion(InMemoryBroadcaster())
+    app.state.broadcaster = sistema.notificador
+    app.state.observador_velocidad = sistema.velocidad
+    app.state.observador_estadisticas = sistema.estadisticas
 
     consumer = RabbitMQConsumer(
         settings.rabbitmq_url,
@@ -73,6 +80,7 @@ def create_app() -> FastAPI:
     app.include_router(telemetria_router)
     app.include_router(vehiculo_router)
     app.include_router(stream_router)
+    app.include_router(observador_router)
 
     return app
 

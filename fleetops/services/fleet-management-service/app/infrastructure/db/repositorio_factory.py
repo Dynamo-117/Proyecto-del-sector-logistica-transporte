@@ -15,9 +15,8 @@ from app.infrastructure.db.vehiculo_repository import SqlAlchemyVehiculoReposito
 
 
 class RepositorioFactory(ABC):
-    
-    #================= PATRON GOF: ABSTRACT FACTORY -- inicia aqui =    ================
 
+    # ================= PATRON GOF: ABSTRACT FACTORY -- inicia aqui =    ================
 
     @abstractmethod
     def crear_vehiculo_repo(self, session: AsyncSession) -> VehiculoRepository: ...
@@ -32,7 +31,7 @@ class RepositorioFactory(ABC):
 
 
 class SqlAlchemyRepositorioFactory(RepositorioFactory):
-    #Fabrica concreta: familia de repositorios respaldada por PostgreSQL (o SQLite en pruebas de integracion) a traves de SQLAlchemy.
+    # Fabrica concreta: familia de repositorios respaldada por PostgreSQL (o SQLite en pruebas de integracion) a traves de SQLAlchemy.
 
     def crear_vehiculo_repo(self, session: AsyncSession) -> VehiculoRepository:
         return SqlAlchemyVehiculoRepository(session)

@@ -9,6 +9,7 @@ from app.api.middleware import CorrelationIdMiddleware
 from app.api.routes.alerta_routes import router as alerta_router
 from app.api.routes.health_routes import router as health_router
 from app.api.routes.lectura_routes import router as lectura_router
+from app.api.routes.regla_routes import router as regla_router
 from app.application.use_cases.vehiculo_use_cases import SincronizarVehiculoConocido
 from app.core.config import get_settings
 from app.core.logging import configure_logging, get_logger
@@ -72,6 +73,7 @@ def create_app() -> FastAPI:
     app.include_router(health_router)
     app.include_router(lectura_router)
     app.include_router(alerta_router)
+    app.include_router(regla_router)
 
     return app
 

@@ -1,5 +1,10 @@
 import { apiFetch } from "./client";
-import type { EstadoActual, Telemetria } from "../types";
+import type {
+  AlertasVelocidad,
+  EstadisticasTelemetria,
+  EstadoActual,
+  Telemetria,
+} from "../types";
 
 export interface TelemetriaIngestaPayload {
   vehiculo_id: string;
@@ -25,4 +30,12 @@ export function listarHistorico(vehiculoId: string, limit = 20): Promise<Telemet
 
 export function rutaEventosVehiculo(vehiculoId: string): string {
   return `/tracking/vehiculos/${vehiculoId}/eventos`;
+}
+
+export function obtenerAlertasVelocidad(limit = 20): Promise<AlertasVelocidad> {
+  return apiFetch<AlertasVelocidad>(`/tracking/alertas-velocidad?limit=${limit}`);
+}
+
+export function obtenerEstadisticas(): Promise<EstadisticasTelemetria> {
+  return apiFetch<EstadisticasTelemetria>("/tracking/estadisticas");
 }

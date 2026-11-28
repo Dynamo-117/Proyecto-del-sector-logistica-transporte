@@ -6,6 +6,7 @@ import { crearVehiculo, eliminarVehiculo, listarVehiculos } from "../api/vehicul
 import { useAuth } from "../auth/AuthContext";
 import { EstadoEventos } from "../components/EstadoEventos";
 import { PanelReportes } from "../components/PanelReportes";
+import { PanelVehiculo } from "../components/PanelVehiculo";
 import type { Conductor, TipoVehiculo, Vehiculo } from "../types";
 
 const TIPOS: TipoVehiculo[] = ["CAMION", "FURGON", "MOTO", "VAN"];
@@ -24,6 +25,7 @@ export function VehiculosPage() {
   const [tipo, setTipo] = useState<TipoVehiculo>("CAMION");
   const [capacidad, setCapacidad] = useState("");
   const [enviando, setEnviando] = useState(false);
+  const [gestionadoId, setGestionadoId] = useState<string | null>(null);
 
   async function cargar() {
     setCargando(true);
@@ -47,6 +49,8 @@ export function VehiculosPage() {
   useEffect(() => {
     cargar();
   }, []);
+
+  const gestionado = vehiculos.find((v) => v.id === gestionadoId) ?? null;
 
   function nombreConductor(conductorId: string | null): string {
     if (!conductorId) return "Sin asignar";
@@ -155,6 +159,9 @@ export function VehiculosPage() {
                 </td>
                 <td>{nombreConductor(vehiculo.conductor_id)}</td>
                 <td className="tabla__acciones">
+                  <button className="boton-secundario" onClick={() => setGestionadoId(vehiculo.id)}>
+                    Gestionar
+                  </button>
                   <Link to={`/asignaciones?vehiculo=${vehiculo.id}`}>Asignar conductor</Link>
                   {esAdministrador && (
                     <button
@@ -174,6 +181,15 @@ export function VehiculosPage() {
             )}
           </tbody>
         </table>
+      )}
+
+      {gestionado && (
+        <PanelVehiculo
+          vehiculo={gestionado}
+          esAdministrador={esAdministrador}
+          onCambio={cargar}
+          onCerrar={() => setGestionadoId(null)}
+        />
       )}
 
       <PanelReportes

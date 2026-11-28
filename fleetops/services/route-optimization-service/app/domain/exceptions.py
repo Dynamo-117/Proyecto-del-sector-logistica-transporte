@@ -37,3 +37,8 @@ class SinVehiculoDisponible(DomainError):
 class PlanInvalido(DomainError):
     codigo = "PLAN_INVALIDO"
     status_code = 422
+
+
+class CriterioDesconocido(DomainError):
+    codigo = "CRITERIO_DESCONOCIDO"
+    status_code = 422

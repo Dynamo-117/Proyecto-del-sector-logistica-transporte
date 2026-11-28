@@ -2,10 +2,13 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from collections.abc import Mapping
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 from app.domain.entities import Arista
+
+if TYPE_CHECKING:
+    from app.domain.visitantes_itinerario import VisitanteItinerario
 
 
 class ComponenteRuta(ABC):
@@ -29,6 +32,14 @@ class ComponenteRuta(ABC):
 
     @abstractmethod
     def describir(self, nombres: Mapping[UUID, str]) -> dict[str, Any]: ...
+
+    # === PATRON GOF: VISITOR (Elemento) -- inicia aqui ===
+    @abstractmethod
+    def aceptar(self, visitante: VisitanteItinerario) -> None:
+        """El Elemento del Visitor: deja que un visitante opere sobre este nodo
+        sin que el nodo tenga que conocer la operacion (doble despacho)."""
+
+    # === PATRON GOF: VISITOR (Elemento) -- termina aqui ===
 
     # ================= PATRON GOF: COMPOSITE (Componente) -- termina aqui =================
 
@@ -63,6 +74,9 @@ class Tramo(ComponenteRuta):
             "cantidad_tramos": 1,
             "hijos": [],
         }
+
+    def aceptar(self, visitante: VisitanteItinerario) -> None:  # PATRON GOF: VISITOR (Elemento)
+        visitante.visitar_tramo(self)
 
     # ================= PATRON GOF: COMPOSITE (Hoja) -- termina aqui =================
 
@@ -113,6 +127,9 @@ class Trayecto(ComponenteRuta):
             "cantidad_tramos": self.cantidad_tramos(),
             "hijos": [hijo.describir(nombres) for hijo in self._hijos],
         }
+
+    def aceptar(self, visitante: VisitanteItinerario) -> None:  # PATRON GOF: VISITOR (Elemento)
+        visitante.visitar_trayecto(self)
 
     # ================= PATRON GOF: COMPOSITE (Compuesto) -- termina aqui =================
 

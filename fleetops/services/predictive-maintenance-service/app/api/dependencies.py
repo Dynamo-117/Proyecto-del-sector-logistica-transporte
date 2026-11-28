@@ -8,6 +8,7 @@ from app.application.use_cases.alerta_use_cases import (
     MarcarMantenimientoRealizado,
 )
 from app.application.use_cases.lectura_use_cases import RegistrarLecturaOdometro
+from app.application.use_cases.regla_use_cases import EvaluarReglaPersonalizada
 from app.application.use_cases.vehiculo_use_cases import SincronizarVehiculoConocido
 from app.infrastructure.db.alerta_repository import SqlAlchemyAlertaRepository
 from app.infrastructure.db.estado_mantenimiento_repository import (
@@ -65,3 +66,9 @@ def get_marcar_mantenimiento_realizado(
 
 def get_sincronizar_vehiculo(vehiculo_repo: VehiculoRepo) -> SincronizarVehiculoConocido:
     return SincronizarVehiculoConocido(vehiculo_repo)
+
+
+def get_evaluar_regla(
+    vehiculo_repo: VehiculoRepo, lectura_repo: LecturaRepo, estado_repo: EstadoRepo
+) -> EvaluarReglaPersonalizada:
+    return EvaluarReglaPersonalizada(vehiculo_repo, lectura_repo, estado_repo)

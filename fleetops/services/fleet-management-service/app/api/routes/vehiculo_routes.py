@@ -7,10 +7,14 @@ from app.api.dependencies import (
     get_actualizar_vehiculo,
     get_crear_vehiculo,
     get_eliminar_vehiculo,
+    get_listar_historial_ficha,
     get_listar_vehiculos,
     get_obtener_vehiculo,
+    get_restaurar_ficha,
 )
+from app.api.schemas.operacion_schemas import FichaHistorialResponse
 from app.api.schemas.vehiculo_schemas import VehiculoCreate, VehiculoResponse, VehiculoUpdate
+from app.application.use_cases.ficha_use_cases import ListarHistorialFicha, RestaurarFichaTecnica
 from app.application.use_cases.vehiculo_use_cases import (
     ActualizarVehiculo,
     CrearVehiculo,
@@ -95,3 +99,39 @@ async def eliminar_vehiculo(
     use_case: Annotated[EliminarVehiculo, Depends(get_eliminar_vehiculo)],
 ) -> None:
     await use_case.ejecutar(vehiculo_id)
+
+
+@router.get(
+    "/{vehiculo_id}/historial",
+    response_model=list[FichaHistorialResponse],
+    summary="Versiones anteriores de la ficha tecnica de un vehiculo",
+    description=(
+        "Cada vez que se cambia el tipo o la capacidad de un vehiculo se guarda una copia "
+        "previa (patron Memento). Se listan de la mas reciente a la mas antigua. Viven en la "
+        "memoria del servicio: se reinician si el servicio se reinicia."
+    ),
+)
+async def listar_historial_ficha(
+    vehiculo_id: UUID,
+    use_case: Annotated[ListarHistorialFicha, Depends(get_listar_historial_ficha)],
+) -> list[FichaHistorialResponse]:
+    versiones = await use_case.ejecutar(vehiculo_id)
+    return [FichaHistorialResponse.model_validate(v) for v in versiones]
+
+
+@router.post(
+    "/{vehiculo_id}/restaurar",
+    response_model=VehiculoResponse,
+    summary="Restaurar la ficha tecnica a la version anterior",
+    description=(
+        "Devuelve el tipo y la capacidad del vehiculo a la ultima version guardada y publica "
+        "'vehiculo.actualizado'. Requiere rol ADMINISTRADOR (lo exige el api-gateway). "
+        "Falla con 409 si no hay versiones anteriores."
+    ),
+)
+async def restaurar_ficha(
+    vehiculo_id: UUID,
+    use_case: Annotated[RestaurarFichaTecnica, Depends(get_restaurar_ficha)],
+) -> VehiculoResponse:
+    vehiculo = await use_case.ejecutar(vehiculo_id)
+    return VehiculoResponse.model_validate(vehiculo)

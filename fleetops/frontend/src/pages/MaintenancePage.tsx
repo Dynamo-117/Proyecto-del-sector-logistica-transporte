@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { ApiRequestError } from "../api/client";
 import { completarAlerta, listarAlertasActivas, registrarLectura } from "../api/maintenance";
 import { listarVehiculos } from "../api/vehiculos";
+import { PanelReglas } from "../components/PanelReglas";
 import type { AlertaMantenimiento, Vehiculo } from "../types";
 
 export function MaintenancePage() {
@@ -173,6 +174,8 @@ export function MaintenancePage() {
               </tbody>
             </table>
           </div>
+
+          <PanelReglas vehiculoId={vehiculoId} />
         </>
       )}
     </div>

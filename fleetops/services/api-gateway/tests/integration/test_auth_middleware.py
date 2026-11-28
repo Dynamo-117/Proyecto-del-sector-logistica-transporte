@@ -104,3 +104,25 @@ async def test_administrador_puede_eliminar_vehiculo(client_admin, fake_proxy_cl
     respuesta = await client_admin.delete(f"/fleet/vehiculos/{vehiculo_id}")
 
     assert respuesta.status_code == 204
+
+
+async def test_operador_no_puede_restaurar_vehiculo_devuelve_403(client):
+    vehiculo_id = "11111111-1111-1111-1111-111111111111"
+    respuesta = await client.post(f"/fleet/vehiculos/{vehiculo_id}/restaurar")
+
+    assert respuesta.status_code == 403
+    assert respuesta.json()["codigo"] == "ROL_NO_AUTORIZADO"
+
+
+async def test_administrador_puede_restaurar_vehiculo(client_admin, fake_proxy_client):
+    vehiculo_id = "11111111-1111-1111-1111-111111111111"
+    respuesta = await client_admin.post(f"/fleet/vehiculos/{vehiculo_id}/restaurar")
+
+    assert respuesta.status_code == 200
+    assert len(fake_proxy_client.llamadas) == 1
+
+
+async def test_operador_puede_deshacer_ultima_operacion(client, fake_proxy_client):
+    respuesta = await client.post("/fleet/operaciones/deshacer")
+
+    assert respuesta.status_code == 200

@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.error_handlers import register_exception_handlers
 from app.api.middleware import CorrelationIdMiddleware
 from app.api.routes.asignacion_routes import router as asignacion_router
+from app.api.routes.comparacion_routes import router as comparacion_router
 from app.api.routes.grafo_routes import router as grafo_router
 from app.api.routes.health_routes import router as health_router
 from app.api.routes.plan_routes import router as plan_router
@@ -91,6 +92,7 @@ def create_app() -> FastAPI:
     app.include_router(grafo_router)
     app.include_router(asignacion_router)
     app.include_router(plan_router)
+    app.include_router(comparacion_router)
 
     return app
 

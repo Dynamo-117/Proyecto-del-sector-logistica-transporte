@@ -1,5 +1,5 @@
 import { apiFetch } from "./client";
-import type { TipoVehiculo, Vehiculo } from "../types";
+import type { EstadoVehiculo, FichaHistorial, TipoVehiculo, Vehiculo } from "../types";
 
 export function listarVehiculos(): Promise<Vehiculo[]> {
   return apiFetch<Vehiculo[]>("/fleet/vehiculos");
@@ -33,4 +33,25 @@ export function desasignarConductor(vehiculoId: string): Promise<Vehiculo> {
   return apiFetch<Vehiculo>(`/fleet/vehiculos/${vehiculoId}/desasignar-conductor`, {
     method: "POST",
   });
+}
+
+export interface VehiculoUpdatePayload {
+  tipo?: TipoVehiculo;
+  capacidad_kg?: number;
+  estado?: EstadoVehiculo;
+}
+
+export function actualizarVehiculo(id: string, payload: VehiculoUpdatePayload): Promise<Vehiculo> {
+  return apiFetch<Vehiculo>(`/fleet/vehiculos/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function listarHistorialFicha(id: string): Promise<FichaHistorial[]> {
+  return apiFetch<FichaHistorial[]>(`/fleet/vehiculos/${id}/historial`);
+}
+
+export function restaurarFicha(id: string): Promise<Vehiculo> {
+  return apiFetch<Vehiculo>(`/fleet/vehiculos/${id}/restaurar`, { method: "POST" });
 }
